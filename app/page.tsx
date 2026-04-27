@@ -1,100 +1,116 @@
-"use client"
+"use client";
 
-import { useState, useCallback, useRef, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { Download, Play, Square, Loader2 } from "lucide-react"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import Link from "next/link"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Download, Loader2, Play, Square } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 
 interface MappedItem {
-  id: number
-  type: string
-  foreign_id: number
-  foreign_type: string | null
-  name: string
-  release_date: string | null
-  capsule_image_url: string | null
-  achievements: number | null
-  cards: number | null
-  positive_reviews: number | null
-  negative_reviews: number | null
-  created_at: string
+  id: number;
+  type: string;
+  foreign_id: number;
+  foreign_type: string | null;
+  name: string;
+  release_date: string | null;
+  capsule_image_url: string | null;
+  achievements: number | null;
+  cards: number | null;
+  positive_reviews: number | null;
+  negative_reviews: number | null;
+  created_at: string;
 }
 
 interface MapApiResponse {
-  items: MappedItem[]
-  failedToMap: string[]
+  items: MappedItem[];
+  failed_to_map: string[];
 }
 
 interface GamePrice {
-  name: string
-  appId: number
-  price: string | null
-  currency: string
-  tradingCards: number | null
-  status: "pending" | "found" | "not-found" | "error"
+  name: string;
+  appId: number;
+  price: string | null;
+  currency: string;
+  tradingCards: number | null;
+  status: "pending" | "found" | "not-found" | "error";
 }
 
 interface GGDealsResponse {
-  success: boolean
+  success: boolean;
   data: {
     [appId: string]: {
-      title: string
-      url: string
+      title: string;
+      url: string;
       prices: {
-        currentRetail: string
-        currentKeyshops: string
-        historicalRetail: string
-        historicalKeyshops: string
-        currency: string
-      }
-    } | null
-  }
+        currentRetail: string;
+        currentKeyshops: string;
+        historicalRetail: string;
+        historicalKeyshops: string;
+        currency: string;
+      };
+    } | null;
+  };
 }
 
 export default function GamePriceChecker() {
-  const [apiKey, setApiKey] = useState("")
-  const [gameNames, setGameNames] = useState("")
-  const [gameResults, setGameResults] = useState<GamePrice[]>([])
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [progress, setProgress] = useState({ current: 0, total: 0 })
-  const [error, setError] = useState("")
-  const [countdown, setCountdown] = useState(0)
-  const [tradingCardsData, setTradingCardsData] = useState<Record<string, number>>({})
+  const [apiKey, setApiKey] = useState("");
+  const [gameNames, setGameNames] = useState("");
+  const [gameResults, setGameResults] = useState<GamePrice[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState("");
+  const [countdown, setCountdown] = useState(0);
+  const [tradingCardsData, setTradingCardsData] = useState<
+    Record<string, number>
+  >({});
 
-  const queueRef = useRef<number[]>([])
-  const processingRef = useRef(false)
+  const queueRef = useRef<number[]>([]);
+  const processingRef = useRef(false);
 
   // Load trading cards data on component mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once
   useEffect(() => {
-    fetchTradingCardsData()
-  }, [])
+    fetchTradingCardsData();
+  }, []);
 
   const fetchTradingCardsData = async () => {
     try {
       const response = await fetch(
         "https://raw.githubusercontent.com/nolddor/steam-badges-db/refs/heads/main/data/badges.slim.json",
-      )
+      );
 
       if (!response.ok) {
-        console.warn("Failed to fetch trading cards data:", response.status)
-        return
+        console.warn("Failed to fetch trading cards data:", response.status);
+        return;
       }
 
-      const data = await response.json()
-      setTradingCardsData(data)
+      const data = await response.json();
+      setTradingCardsData(data);
     } catch (err) {
-      console.warn("Error fetching trading cards data:", err)
+      console.warn("Error fetching trading cards data:", err);
     }
-  }
+  };
 
-  const mapGameNamesToAppIds = async (names: string[]): Promise<MapApiResponse> => {
+  const mapGameNamesToAppIds = async (
+    names: string[],
+  ): Promise<MapApiResponse> => {
     try {
       const response = await fetch("/api/map-games", {
         method: "POST",
@@ -104,140 +120,144 @@ export default function GamePriceChecker() {
         body: JSON.stringify({
           names: names,
         }),
-      })
+      });
 
       if (!response.ok) {
-        throw new Error(`API responded with status: ${response.status}`)
+        throw new Error(`API responded with status: ${response.status}`);
       }
 
-      const data: MapApiResponse = await response.json()
-      return data
+      const data: MapApiResponse = await response.json();
+      return data;
     } catch (err) {
-      console.error("Error mapping game names:", err)
-      throw err
+      console.error("Error mapping game names:", err);
+      throw err;
     }
-  }
+  };
 
   const fetchPricesFromQueue = useCallback(async () => {
-    if (processingRef.current || queueRef.current.length === 0) return
+    if (processingRef.current || queueRef.current.length === 0) return;
 
-    processingRef.current = true
+    processingRef.current = true;
 
     while (queueRef.current.length > 0) {
-      const batch = queueRef.current.splice(0, 100) // Max 100 IDs per request
+      const batch = queueRef.current.splice(0, 100); // Max 100 IDs per request
 
       try {
-        const response = await fetch(`/api/gg-deals?key=${apiKey}&ids=${batch.join(",")}`)
+        const response = await fetch(
+          `/api/gg-deals?key=${apiKey}&ids=${batch.join(",")}`,
+        );
 
         if (!response.ok) {
-          throw new Error(`API request failed: ${response.status}`)
+          throw new Error(`API request failed: ${response.status}`);
         }
 
-        const data: GGDealsResponse = await response.json()
+        const data: GGDealsResponse = await response.json();
 
         if (!data.success) {
-          throw new Error("API returned unsuccessful response")
+          throw new Error("API returned unsuccessful response");
         }
 
         // Update results with fetched prices
         setGameResults((prev) =>
           prev.map((game) => {
             if (batch.includes(game.appId)) {
-              const priceData = data.data[game.appId.toString()]
+              const priceData = data.data[game.appId.toString()];
 
               if (priceData) {
                 // Handle null values properly
                 const retailPrice = priceData.prices.currentRetail
                   ? Number.parseFloat(priceData.prices.currentRetail)
-                  : null
+                  : null;
                 const keyshopsPrice = priceData.prices.currentKeyshops
                   ? Number.parseFloat(priceData.prices.currentKeyshops)
-                  : null
+                  : null;
 
-                let cheapestPrice = null
+                let cheapestPrice = null;
 
                 // Determine the cheapest price, handling null values
                 if (retailPrice !== null && keyshopsPrice !== null) {
-                  cheapestPrice = Math.min(retailPrice, keyshopsPrice)
+                  cheapestPrice = Math.min(retailPrice, keyshopsPrice);
                 } else if (retailPrice !== null) {
-                  cheapestPrice = retailPrice
+                  cheapestPrice = retailPrice;
                 } else if (keyshopsPrice !== null) {
-                  cheapestPrice = keyshopsPrice
+                  cheapestPrice = keyshopsPrice;
                 }
 
                 return {
                   ...game,
-                  price: cheapestPrice !== null ? cheapestPrice.toFixed(2) : null,
+                  price:
+                    cheapestPrice !== null ? cheapestPrice.toFixed(2) : null,
                   currency: priceData.prices.currency,
                   tradingCards: tradingCardsData[game.appId.toString()] || null,
                   status: "found",
-                }
+                };
               } else {
                 return {
                   ...game,
                   tradingCards: tradingCardsData[game.appId.toString()] || null,
                   status: "not-found",
-                }
+                };
               }
             }
-            return game
+            return game;
           }),
-        )
-
-        setProgress((prev) => ({ ...prev, current: prev.current + batch.length }))
+        );
       } catch (err) {
-        console.error("Error fetching prices:", err)
+        console.error("Error fetching prices:", err);
         // Mark batch items as error
-        setGameResults((prev) => prev.map((game) => (batch.includes(game.appId) ? { ...game, status: "error" } : game)))
-        setProgress((prev) => ({ ...prev, current: prev.current + batch.length }))
+        setGameResults((prev) =>
+          prev.map((game) =>
+            batch.includes(game.appId) ? { ...game, status: "error" } : game,
+          ),
+        );
       }
 
       // Wait 60 seconds (1 minute) between batches of 100 to respect rate limit
       if (queueRef.current.length > 0) {
         // Show countdown for 60 seconds
-        setCountdown(60)
+        setCountdown(60);
         const countdownInterval = setInterval(() => {
           setCountdown((prev) => {
             if (prev <= 1) {
-              clearInterval(countdownInterval)
-              return 0
+              clearInterval(countdownInterval);
+              return 0;
             }
-            return prev - 1
-          })
-        }, 1000)
+            return prev - 1;
+          });
+        }, 1000);
 
-        await new Promise((resolve) => setTimeout(resolve, 60000))
+        await new Promise((resolve) => setTimeout(resolve, 60000));
       }
     }
 
-    processingRef.current = false
-    setIsProcessing(false)
-  }, [apiKey, tradingCardsData])
+    processingRef.current = false;
+    setIsProcessing(false);
+  }, [apiKey, tradingCardsData]);
 
   const startProcessing = async () => {
     if (!apiKey.trim()) {
-      setError("Please enter your gg.deals API key")
-      return
+      setError("Please enter your gg.deals API key");
+      return;
     }
 
     if (!gameNames.trim()) {
-      setError("Please enter game names")
-      return
+      setError("Please enter game names");
+      return;
     }
 
-    setError("")
-    setIsProcessing(true)
+    setError("");
+    setIsProcessing(true);
 
     const names = gameNames
       .split("\n")
       .filter((name) => name.trim())
-      .map((name) => name.trim())
+      .map((name) => name.trim());
 
     try {
-      const mappingResult = await mapGameNamesToAppIds(names)
+      const mappingResult = await mapGameNamesToAppIds(names);
 
-      const results: GamePrice[] = []
-      const validAppIds: number[] = []
+      const results: GamePrice[] = [];
+      const validAppIds: number[] = [];
 
       // Process successfully mapped items
       mappingResult.items.forEach((item) => {
@@ -248,12 +268,12 @@ export default function GamePriceChecker() {
           currency: "USD",
           tradingCards: tradingCardsData[item.foreign_id.toString()] || null,
           status: "pending",
-        })
-        validAppIds.push(item.foreign_id)
-      })
+        });
+        validAppIds.push(item.foreign_id);
+      });
 
       // Process failed mappings
-      mappingResult.failedToMap.forEach((name) => {
+      mappingResult.failed_to_map.forEach((name) => {
         results.push({
           name: name,
           appId: 0,
@@ -261,62 +281,73 @@ export default function GamePriceChecker() {
           currency: "USD",
           tradingCards: null,
           status: "not-found",
-        })
-      })
+        });
+      });
 
-      setGameResults(results)
-      setProgress({ current: 0, total: names.length })
+      setGameResults(results);
 
       // Add valid app IDs to queue
-      queueRef.current = validAppIds
+      queueRef.current = validAppIds;
 
       // Start processing queue
-      fetchPricesFromQueue()
+      fetchPricesFromQueue();
     } catch (err) {
-      setError("Failed to map game names. Please try again.")
-      setIsProcessing(false)
+      console.error(err);
+      setError("Failed to map game names. Please try again.");
+      setIsProcessing(false);
     }
-  }
+  };
 
   const stopProcessing = () => {
-    queueRef.current = []
-    processingRef.current = false
-    setIsProcessing(false)
-  }
+    queueRef.current = [];
+    processingRef.current = false;
+    setIsProcessing(false);
+  };
 
   const generateCSV = () => {
-    const headers = ["Game Name", "Price", "Currency", "Trading Cards", "Status"]
+    const headers = [
+      "Game Name",
+      "Price",
+      "Currency",
+      "Trading Cards",
+      "Status",
+    ];
     const rows = gameResults.map((game) => [
       game.name,
       game.price || "N/A",
       game.currency,
       game.tradingCards?.toString() || "",
       game.status,
-    ])
+    ]);
 
-    const csvContent = [headers, ...rows].map((row) => row.map((cell) => `"${cell}"`).join(",")).join("\n")
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${cell}"`).join(","))
+      .join("\n");
 
-    return csvContent
-  }
+    return csvContent;
+  };
 
   const downloadCSV = () => {
-    const csv = generateCSV()
-    const blob = new Blob([csv], { type: "text/csv" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = "game-prices.csv"
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+    const csv = generateCSV();
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "game-prices.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const copyCSV = async () => {
-    const csv = generateCSV()
-    await navigator.clipboard.writeText(csv)
-  }
+    const csv = generateCSV();
+    await navigator.clipboard.writeText(csv);
+  };
 
-  const completedCount = gameResults.filter((g) => g.status !== "pending").length
-  const isComplete = completedCount === gameResults.length && gameResults.length > 0
+  const completedCount = gameResults.filter(
+    (g) => g.status !== "pending",
+  ).length;
+  const isComplete =
+    completedCount === gameResults.length && gameResults.length > 0;
 
   return (
     <div className="container mx-auto p-6 max-w-6xl">
@@ -333,8 +364,8 @@ export default function GamePriceChecker() {
         <CardHeader>
           <CardTitle>Game Price Checker</CardTitle>
           <CardDescription>
-            Get the best prices for your games from gg.deals. Enter your API key and a list of game names to get
-            started.
+            Get the best prices for your games from gg.deals. Enter your API key
+            and a list of game names to get started.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -352,7 +383,10 @@ export default function GamePriceChecker() {
           </div>
 
           <div>
-            <label htmlFor="gameNames" className="block text-sm font-medium mb-2">
+            <label
+              htmlFor="gameNames"
+              className="block text-sm font-medium mb-2"
+            >
               Game Names (one per line)
             </label>
             <Textarea
@@ -371,7 +405,11 @@ export default function GamePriceChecker() {
           )}
 
           <div className="flex gap-2">
-            <Button onClick={startProcessing} disabled={isProcessing} className="flex items-center gap-2">
+            <Button
+              onClick={startProcessing}
+              disabled={isProcessing}
+              className="flex items-center gap-2"
+            >
               {isProcessing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -403,7 +441,8 @@ export default function GamePriceChecker() {
               Progress: {completedCount} / {gameResults.length} games processed
               {countdown > 0 && (
                 <div className="text-orange-600 mt-1">
-                  Waiting {countdown} seconds before next batch (rate limit: 100 requests per minute)
+                  Waiting {countdown} seconds before next batch (rate limit: 100
+                  requests per minute)
                 </div>
               )}
             </div>
@@ -416,7 +455,9 @@ export default function GamePriceChecker() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Results</CardTitle>
-              <CardDescription>Showing the cheapest available price for each game</CardDescription>
+              <CardDescription>
+                Showing the cheapest available price for each game
+              </CardDescription>
             </div>
 
             {isComplete && (
@@ -442,10 +483,13 @@ export default function GamePriceChecker() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {gameResults.map((game, index) => (
-                  <TableRow key={index}>
+                {gameResults.map((game, idx) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: can contain duplicates
+                  <TableRow key={game.appId + idx}>
                     <TableCell className="font-medium">{game.name}</TableCell>
-                    <TableCell>{game.price ? `$${game.price} ${game.currency}` : "N/A"}</TableCell>
+                    <TableCell>
+                      {game.price ? `$${game.price} ${game.currency}` : "N/A"}
+                    </TableCell>
                     <TableCell>{game.tradingCards || ""}</TableCell>
                     <TableCell>
                       <Badge
@@ -476,5 +520,5 @@ export default function GamePriceChecker() {
         </Card>
       )}
     </div>
-  )
+  );
 }
